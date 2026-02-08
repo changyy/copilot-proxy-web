@@ -1,0 +1,51 @@
+{
+  "name": "copilot-proxy-web",
+  "version": "1.0.0",
+  "description": "Proxy GitHub Copilot CLI through a PTY with a Web UI, WebSocket streaming, and an HTTP API.",
+  "main": "copilot-proxy.js",
+  "bin": {
+    "copilot-proxy-web": "bin/run-web.js"
+  },
+  "scripts": {
+    "copilot-proxy-web": "node bin/run-web.js",
+    "clean:appledouble": "find . -name '._*' -type f -not -path './.git/*' -delete",
+    "test": "node --test test/*.test.js",
+    "test:ui": "npm run clean:appledouble && playwright test",
+    "ws": "node bin/wss-client.js"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "public/",
+    "copilot-proxy.js",
+    "README.md",
+    "README.arch.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "copilot",
+    "proxy",
+    "pty",
+    "websocket",
+    "cli",
+    "web"
+  ],
+  "author": "changyy",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.2.1",
+    "https-proxy-agent": "^7.0.6",
+    "node-pty": "^1.1.0",
+    "ws": "^8.19.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0"
+  }
+}

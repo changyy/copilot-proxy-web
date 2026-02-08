@@ -1,0 +1,2850 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Copilot Proxy Web</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm/css/xterm.css" />
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      body, html {
+        margin: 0;
+        height: 100%;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        background: #f7f7f7;
+        color: #111;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+      }
+      header {
+        padding: 12px 16px;
+        background: #111;
+        color: #fff;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      #lang-select {
+        background: #1c1c1c;
+        color: #fff;
+        border: 1px solid #333;
+        border-radius: 4px;
+        font-size: 12px;
+        padding: 2px 6px;
+      }
+      #client-ip {
+        font-size: 12px;
+        color: #ccc;
+        margin-right: 2px;
+      }
+      .session-option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: #333;
+        margin: 6px 0 4px;
+      }
+      .session-option input {
+        width: 16px;
+        height: 16px;
+      }
+      .session-option .option-text {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 6px;
+      }
+      .session-option .option-note {
+        color: #777;
+        margin-left: 6px;
+        font-size: 11px;
+      }
+      #app-version {
+        font-size: 12px;
+        color: #888;
+      }
+      #auth-logout {
+        padding: 5px 10px;
+        font-size: 12px;
+        border: 1px solid #444;
+        background: #1c1c1c;
+        color: #fff;
+        cursor: pointer;
+        border-radius: 4px;
+      }
+      #auth-logout.hidden {
+        display: none;
+      }
+      #lang-label {
+        font-size: 12px;
+        color: #ccc;
+      }
+      .header-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 12px 16px 16px;
+        flex: 1 1 auto;
+        box-sizing: border-box;
+        min-height: 0;
+      }
+      #terminal {
+        flex: 1 1 auto;
+        background: #111;
+        border: 1px solid #ddd;
+        overflow: hidden;
+        font-size: 13px;
+        line-height: 1.4;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .xterm-tabs {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        background: #0f0f0f;
+        border-bottom: 1px solid #222;
+      }
+      .xterm-tab-list { display:flex; gap:6px; align-items:center; flex:1; }
+      .xterm-tab {
+        padding: 6px 10px;
+        background: #111;
+        color: #ddd;
+        border: 1px solid #222;
+        border-bottom: none;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      .xterm-tab.active {
+        background: #fff;
+        color: #111;
+        border-color: #ddd;
+      }
+      .xterm-tab.stopped {
+        opacity: 0.6;
+      }
+      .xterm-tab.stopped::after {
+        content: " stopped";
+        font-size: 11px;
+        margin-left: 6px;
+        color: #b55;
+      }
+      .xterm-tab .xterm-tab-close {
+        margin-left:8px; font-weight:700; cursor:pointer;
+      }
+      .xterm-new {
+        padding:6px 10px; background:#1a1a1a; color:#fff; border:1px solid #222; cursor:pointer;
+      }
+      #term-container {
+        flex: 1 1 auto;
+        width: 100%;
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+      }
+      #term-top {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+      }
+      #term-container > .terminal {
+        flex: 1 1 auto;
+        min-height: 0;
+        padding-bottom: 0;
+      }
+      #term-container.hidden { display: none; }
+      #conversation {
+        display: none;
+        flex: 1;
+        width: 100%;
+        border-top: 1px solid #222;
+        background: #fafafa;
+        color: #111;
+        overflow: auto;
+        box-sizing: border-box;
+        padding: 10px 10px 20px;
+        font-size: 12px;
+        line-height: 1.5;
+        min-height: 0;
+      }
+      #conversation.active { display: block; }
+      .conversation-item {
+        padding: 8px 10px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        background: #fff;
+        margin-bottom: 8px;
+      }
+      .conversation-meta {
+        font-size: 11px;
+        color: #666;
+        margin-bottom: 6px;
+      }
+      .conversation-body {
+        white-space: normal;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        font-size: 12px;
+      }
+      .conversation-body p {
+        margin: 0 0 8px;
+      }
+      .conversation-body code {
+        background: #f0f0f0;
+        padding: 0 4px;
+        border-radius: 3px;
+      }
+      .conversation-body pre {
+        background: #0f0f0f;
+        color: #f0f0f0;
+        padding: 10px;
+        border-radius: 6px;
+        overflow: auto;
+      }
+      .conversation-body pre code {
+        background: transparent;
+        padding: 0;
+        color: inherit;
+      }
+      .conversation-pre {
+        background: #0f0f0f;
+        color: #f0f0f0;
+        padding: 10px;
+        border-radius: 6px;
+        white-space: pre-wrap;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        font-size: 12px;
+      }
+      .conversation-item.role-user {
+        border-color: #c8d7ff;
+        background: #f7f9ff;
+      }
+      .conversation-item.role-assistant {
+        border-color: #e6e6e6;
+        background: #fff;
+      }
+      .view-toggle {
+        padding: 6px 10px;
+        background: #1a1a1a;
+        color: #fff;
+        border: 1px solid #222;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .view-toggle.active {
+        background: #fff;
+        color: #111;
+        border-color: #ddd;
+      }
+      .view-toggle.toggle-inline {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 8px;
+      }
+      .view-toggle.toggle-inline input {
+        width: 14px;
+        height: 14px;
+      }
+      #input {
+        min-height: 120px;
+        max-height: 200px;
+        resize: vertical;
+        padding: 10px;
+        border: 1px solid #bbb;
+        font-family: inherit;
+        font-size: 13px;
+        box-sizing: border-box;
+        background: #fff;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .input-compose {
+        display: flex;
+        gap: 10px;
+        align-items: stretch;
+        flex: 0 0 auto;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .input-side {
+        --input-action-gap: 8px;
+        --input-btn-size: 52px;
+        width: calc((var(--input-btn-size) * 3) + (var(--input-action-gap) * 2));
+        flex: 0 0 calc((var(--input-btn-size) * 3) + (var(--input-action-gap) * 2));
+        display: flex;
+        flex-direction: column;
+        gap: var(--input-action-gap);
+      }
+      .input-actions {
+        display: grid;
+        gap: var(--input-action-gap);
+      }
+      .input-actions.primary {
+        grid-template-columns: 1fr 1fr;
+      }
+      .input-actions.primary button {
+        min-height: var(--input-btn-size);
+      }
+      .input-actions.keypad-grid {
+        grid-template-columns: repeat(3, var(--input-btn-size));
+        margin-left: 0;
+      }
+      .input-actions.keypad-grid button {
+        width: var(--input-btn-size);
+        height: var(--input-btn-size);
+        aspect-ratio: auto;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .input-actions button {
+        width: 100%;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 380px minmax(0, 1fr);
+        grid-template-rows: 40px 40px;
+        column-gap: 6px;
+        row-gap: 6px;
+        align-items: stretch;
+        flex: 0 0 auto;
+      }
+      .status-panel {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        min-width: 0;
+        display: grid;
+        grid-template-rows: 40px 40px;
+        gap: 6px;
+        font-size: 12px;
+        line-height: 1.25;
+      }
+      .status-line1,
+      .status-line2 {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+        min-height: 40px;
+        height: 40px;
+        white-space: nowrap;
+        box-sizing: border-box;
+      }
+      .controls-panel {
+        min-width: 0;
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        display: grid;
+        grid-template-rows: 40px 40px;
+        row-gap: 6px;
+        align-items: stretch;
+        font-size: 12px;
+        line-height: 1.25;
+      }
+      .controls-row {
+        min-width: 0;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        min-height: 40px;
+        height: 40px;
+        flex-wrap: nowrap;
+        overflow: hidden;
+        box-sizing: border-box;
+      }
+      .controls-row-top > * ,
+      .controls-row-bottom > * {
+        align-self: center;
+      }
+      .keypad {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: 4px;
+      }
+      @media (max-width: 980px) {
+        .input-compose {
+          flex-direction: column;
+        }
+        .input-side {
+          --input-btn-size: 48px;
+          width: 100%;
+          flex: 0 0 auto;
+        }
+        .input-actions.keypad-grid {
+          justify-content: center;
+        }
+        .row {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto auto;
+          row-gap: 8px;
+        }
+        .status-panel {
+          grid-column: 1;
+          grid-row: 1;
+          grid-template-rows: auto auto;
+        }
+        .controls-panel {
+          grid-column: 1;
+          grid-row: 2;
+          grid-template-rows: auto auto;
+        }
+        .controls-row {
+          flex-wrap: wrap;
+          min-height: 0;
+        }
+      }
+      button {
+        padding: 8px 12px;
+        border: 1px solid #111;
+        background: #111;
+        color: #fff;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      select {
+        padding: 7px 8px;
+        border: 1px solid #bbb;
+        background: #fff;
+        font-size: 12px;
+      }
+      #status, #last-send, #mode, #enter-seq, #enter-hex {
+        font-size: 12px;
+        color: #555;
+      }
+      #session-info {
+        display: flex;
+        align-items: center;
+        min-height: 40px;
+        height: 40px;
+        font-size: 12px;
+        line-height: 1.2;
+        color: #222;
+        white-space: nowrap;
+        box-sizing: border-box;
+      }
+      .session-info-more {
+        color: #555;
+        cursor: help;
+        user-select: none;
+      }
+      #status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #mode {
+        margin-left: 6px;
+        padding-left: 10px;
+        border-left: 1px solid #bdbdbd;
+        font-weight: 600;
+      }
+      #enter-seq {
+        margin-left: 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      }
+      #enter-hex {
+        margin-left: 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      }
+      .session-tab-stopped {
+        border-color: #b55;
+        color: #b55;
+      }
+      .session-start {
+        margin-left: 6px;
+        font-size: 11px;
+        color: #111;
+        background: #ffd166;
+        border-radius: 4px;
+        padding: 1px 4px;
+        cursor: pointer;
+      }
+      .session-state {
+        margin-left: 6px;
+        font-size: 11px;
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+      .session-state.running {
+        color: #0a4;
+        background: #e7f7ee;
+        border: 1px solid #bfe7d1;
+      }
+      .session-state.stopped {
+        color: #b55;
+        background: #fdecec;
+        border: 1px solid #f3c2c2;
+      }
+      .status-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 6px;
+        background: #999;
+      }
+      .size-controls {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+      }
+      .size-controls input {
+        width: 64px;
+        height: 36px;
+        padding: 0 8px;
+        border: 1px solid #bbb;
+        border-radius: 4px;
+        font-size: 12px;
+        line-height: 1;
+        box-sizing: border-box;
+      }
+      #hooks-detail {
+        font-size: 12px;
+        color: #555;
+        line-height: 1.25;
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+      }
+      #hooks-info {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+      #hooks-error {
+        font-size: 12px;
+        line-height: 1.25;
+        color: #555;
+        white-space: nowrap;
+      }
+      #hooks-list {
+        white-space: pre-wrap;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        margin-top: 6px;
+      }
+      .controls-panel button,
+      .controls-panel select {
+        height: 40px;
+        padding-top: 0;
+        padding-bottom: 0;
+        box-sizing: border-box;
+        font-size: 12px;
+        line-height: 1;
+      }
+      #auth-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 999;
+      }
+      #auth-overlay.show {
+        display: flex;
+      }
+      .auth-card {
+        background: #fff;
+        border: 1px solid #ddd;
+        padding: 16px;
+        min-width: 240px;
+        display: flex;
+        gap: 8px;
+        flex-direction: column;
+        font-size: 13px;
+      }
+      .auth-title {
+        font-weight: 600;
+      }
+      #auth-ip {
+        font-size: 12px;
+        color: #666;
+      }
+      #auth-token {
+        padding: 8px;
+        border: 1px solid #bbb;
+        font-family: inherit;
+      }
+      .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.4);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+      }
+      .modal-overlay.show {
+        display: flex;
+      }
+      .modal {
+        width: min(520px, 92vw);
+        background: #fff;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 16px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+      }
+      .modal h3 {
+        margin: 0 0 12px 0;
+        font-size: 16px;
+      }
+      .modal label {
+        display: block;
+        font-size: 12px;
+        color: #555;
+        margin: 8px 0 4px;
+      }
+      .modal input,
+      .modal textarea {
+        width: 100%;
+        padding: 8px;
+        font-size: 13px;
+        border: 1px solid #bbb;
+        border-radius: 4px;
+        box-sizing: border-box;
+      }
+      .modal .session-option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .modal .session-option input {
+        width: 16px;
+        height: 16px;
+        padding: 0;
+        margin: 0;
+      }
+      .modal textarea {
+        resize: vertical;
+        min-height: 72px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      }
+      .modal-actions {
+        margin-top: 12px;
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+      .modal-actions button.secondary {
+        background: #fff;
+        color: #111;
+      }
+      .modal-examples {
+        margin-top: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .modal-examples-title {
+        width: 100%;
+        font-size: 12px;
+        color: #444;
+      }
+      .example-btn {
+        padding: 6px 8px;
+        border: 1px solid #bbb;
+        background: #f3f3f3;
+        color: #111;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      #ws-help {
+        margin-top: 10px;
+        padding: 6px 8px;
+        border: 1px dashed #c9c9c9;
+        border-radius: 6px;
+        background: #fafafa;
+        color: #111;
+        font-size: 12px;
+      }
+      #ws-help summary {
+        cursor: pointer;
+        color: #333;
+      }
+      #ws-help pre {
+        margin: 8px 0 0;
+        padding: 8px;
+        background: #f2f2f2;
+        border-radius: 6px;
+        overflow-x: auto;
+      }
+      #ws-quick {
+        margin: 6px 0 8px;
+        padding: 6px 8px;
+        border: 1px solid #d6d6d6;
+        border-radius: 6px;
+        background: #f7f7f7;
+        color: #111;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #ws-quick.hidden {
+        display: none;
+      }
+      #ws-quick code {
+        white-space: nowrap;
+        overflow-x: auto;
+        display: inline-block;
+        max-width: 100%;
+      }
+      #ws-quick-copy {
+        margin-left: auto;
+        padding: 4px 6px;
+        font-size: 11px;
+        border: 1px solid #bbb;
+        background: #fff;
+        color: #111;
+        cursor: pointer;
+      }
+      #ws-quick-copy:hover {
+        background: #ececec;
+      }
+      #ws-quick-more {
+        padding: 4px 6px;
+        font-size: 11px;
+        border: 1px solid #bbb;
+        background: #fff;
+        color: #111;
+        cursor: pointer;
+      }
+      #ws-quick-more:hover {
+        background: #ececec;
+      }
+      #xterm-debug-copy {
+        padding: 4px 6px;
+        font-size: 11px;
+        border: 1px solid #bbb;
+        background: #fff;
+        color: #111;
+        cursor: pointer;
+      }
+      #xterm-debug-copy:hover {
+        background: #ececec;
+      }
+      #xterm-debug-reset {
+        padding: 4px 6px;
+        font-size: 11px;
+        border: 1px solid #bbb;
+        background: #fff;
+        color: #111;
+        cursor: pointer;
+      }
+      #xterm-debug-reset:hover {
+        background: #ececec;
+      }
+      #ws-more {
+        margin: 0 0 8px;
+        padding: 8px;
+        border: 1px dashed #d6d6d6;
+        border-radius: 6px;
+        background: #f9f9f9;
+        color: #111;
+        font-size: 12px;
+      }
+      #ws-more.hidden {
+        display: none;
+      }
+      .ws-more-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 6px 0;
+      }
+      .ws-more-title {
+        font-weight: 600;
+        margin-top: 6px;
+      }
+      .ws-more-note {
+        color: #333;
+        font-size: 11px;
+      }
+      .ws-more-row code {
+        white-space: nowrap;
+        overflow-x: auto;
+        display: inline-block;
+        max-width: 100%;
+      }
+      .ws-more-copy {
+        margin-left: auto;
+        padding: 4px 6px;
+        font-size: 11px;
+        border: 1px solid #bbb;
+        background: #fff;
+        color: #111;
+        cursor: pointer;
+      }
+      .ws-more-copy:hover {
+        background: #ececec;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span id="app-title" data-i18n="app_title">Copilot Proxy Web</span>
+      <div class="header-right">
+        <div id="client-ip"></div>
+        <div id="app-version"></div>
+        <button id="auth-logout" class="hidden">Logout</button>
+        <label id="lang-label" for="lang-select" data-i18n="lang_label">Lang</label>
+        <select id="lang-select">
+          <option value="en">EN</option>
+          <option value="zh-TW">中文</option>
+        </select>
+      </div>
+    </header>
+    <main>
+      <div id="auth-overlay">
+        <div class="auth-card">
+          <div class="auth-title" data-i18n="auth_title">需要 Token</div>
+          <input id="auth-token" type="password" placeholder="輸入 token" data-i18n-placeholder="auth_placeholder" />
+          <div id="auth-ip"></div>
+          <div id="auth-error" style="color:#b55; font-size:12px; min-height:16px;"></div>
+          <button id="auth-save" data-i18n="auth_confirm">確認</button>
+        </div>
+      </div>
+      <div id="session-modal" class="modal-overlay">
+        <div class="modal">
+          <h3 id="session-modal-title" data-i18n="session_modal_title">Create session</h3>
+          <div id="session-name-row">
+          <label for="session-name" data-i18n="session_tab_name">Tab name</label>
+          <input id="session-name" type="text" placeholder="default" data-i18n-placeholder="session_tab_placeholder" />
+          </div>
+          <label for="session-cmd" data-i18n="session_command">Command</label>
+          <textarea id="session-cmd" rows="3" placeholder="copilot --model gpt-5-mini" data-i18n-placeholder="session_command_placeholder"></textarea>
+          <label class="session-option">
+            <input id="session-shell-interactive" type="checkbox" checked />
+            <span class="option-text">
+              <span data-i18n="session_shell_interactive">Interactive shell</span>
+              <span class="option-note" data-i18n="session_shell_note">loads shell rc files</span>
+            </span>
+          </label>
+          <label class="session-option">
+            <span class="option-text" data-i18n="session_conversation_profile">Conversation profile</span>
+            <select id="session-conversation-profile">
+              <option value="copilot" data-i18n="session_profile_copilot">GitHub Copilot CLI</option>
+              <option value="none" data-i18n="session_profile_none">None</option>
+            </select>
+          </label>
+          <div class="modal-examples">
+            <div class="modal-examples-title" data-i18n="examples_title">Examples</div>
+            <button type="button" class="example-btn" data-cmd="copilot --model gpt-5-mini">copilot --model gpt-5-mini</button>
+            <button type="button" class="example-btn" data-cmd="cd /tmp; copilot">cd /tmp; copilot</button>
+            <button type="button" class="example-btn" data-cmd="tmux new -A -s copilot">tmux new -A -s copilot</button>
+          </div>
+          <div class="modal-actions">
+            <button id="session-cancel" class="secondary" data-i18n="cancel">Cancel</button>
+            <button id="session-ok" data-i18n="start">Start</button>
+          </div>
+        </div>
+      </div>
+      <div id="terminal">
+        <div id="term-top">
+          <div id="ws-quick" class="hidden">
+            <span data-i18n="ws_cli_label">WS CLI</span>
+            <code id="ws-quick-cmd">npx copilot-proxy-web wc --url ws://HOST/ws --sessionId default</code>
+            <button id="ws-quick-copy" data-i18n="copy">Copy</button>
+            <button id="ws-quick-more" data-i18n="more">More</button>
+            <button id="xterm-debug-copy" data-i18n="debug_copy">Copy xterm debug</button>
+            <button id="xterm-debug-reset" data-i18n="debug_reset">Reset xterm debug</button>
+          </div>
+          <div id="ws-more" class="hidden">
+            <div class="ws-more-title" data-i18n="raw_ws">Raw WS</div>
+            <div class="ws-more-row">
+              <code id="ws-raw-url">ws://HOST/ws?sessionId=default</code>
+              <button class="ws-more-copy" data-copy="raw" data-i18n="copy">Copy</button>
+            </div>
+            <div class="ws-more-row">
+              <code id="ws-raw-cli">npx copilot-proxy-web wc --url ws://HOST/ws --sessionId default</code>
+              <button class="ws-more-copy" data-copy="raw-cli" data-i18n="copy">Copy</button>
+            </div>
+            <div class="ws-more-row">
+              <code id="ws-wscat-cmd">wscat -c ws://HOST/ws?sessionId=default -s "auth.&lt;base64url(TOKEN)&gt;"</code>
+              <button class="ws-more-copy" data-copy="wscat" data-i18n="copy">Copy</button>
+            </div>
+
+            <div class="ws-more-title" style="margin-top:10px;" data-i18n="cloudflare">Cloudflare</div>
+            <div class="ws-more-note" data-i18n="access_token_note">Access Token: Zero Trust Dashboard → Access → Service credentials → Service Tokens → Create → Client ID / Client Secret</div>
+            <div class="ws-more-row">
+              <code id="ws-cf-cmd">npx copilot-proxy-web wc --url wss://YOUR_HOST/ws --sessionId default --cf-access-id YOUR_ACCESS_ID --cf-access-secret YOUR_ACCESS_SECRET</code>
+              <button class="ws-more-copy" data-copy="cf" data-i18n="copy">Copy</button>
+            </div>
+            <div class="ws-more-row">
+              <code id="ws-cf-wscat">wscat -c wss://YOUR_HOST/ws?sessionId=default -H "CF-Access-Client-Id: YOUR_ACCESS_ID" -H "CF-Access-Client-Secret: YOUR_ACCESS_SECRET"</code>
+              <button class="ws-more-copy" data-copy="cf-wscat" data-i18n="copy">Copy</button>
+            </div>
+          </div>
+          <div id="xterm-tabs" class="xterm-tabs">
+            <div id="xterm-tab-list" class="xterm-tab-list"></div>
+            <button id="conv-toggle" class="view-toggle" data-i18n="conversation">Conversation</button>
+            <label class="view-toggle toggle-inline">
+              <input id="input-mode-api" type="checkbox" checked />
+              <span data-i18n="input_mode_api">API input</span>
+            </label>
+            <button id="xterm-new" class="xterm-new">＋</button>
+          </div>
+          <div id="term-container"></div>
+          <div id="conversation"></div>
+        </div>
+      </div>
+      <div class="input-compose">
+        <textarea id="input" placeholder="輸入訊息（Shift+Enter 換行，Enter 送出）" data-i18n-placeholder="input_placeholder"></textarea>
+        <div class="input-side">
+          <div class="input-actions primary">
+            <button id="send" data-i18n="send">送出</button>
+            <button id="submit" data-i18n="submit">提交</button>
+          </div>
+          <div class="input-actions keypad-grid" aria-label="Keypad">
+            <button id="key-esc" class="secondary" title="ESC">ESC</button>
+            <button id="key-up" class="secondary" title="Up">↑</button>
+            <button id="key-del" class="secondary" title="Backspace">BS</button>
+            <button id="key-left" class="secondary" title="Left">←</button>
+            <button id="key-down" class="secondary" title="Down">↓</button>
+            <button id="key-right" class="secondary" title="Right">→</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="status-panel">
+          <div id="session-info"></div>
+          <div class="status-line2">
+            <div id="status"><span class="status-dot"></span><span data-i18n="status_connecting">連線中...</span></div>
+            <div id="mode">MODE: INPUT</div>
+          </div>
+        </div>
+        <div class="controls-panel">
+          <div class="controls-row controls-row-top">
+            <details id="hooks-detail">
+              <summary id="hooks-info" data-i18n="hooks_none">hooks: (none)</summary>
+              <div id="hooks-list"></div>
+            </details>
+            <div id="hooks-error"></div>
+            <button id="hooks-clear" data-i18n="hooks_clear">清除 Hooks</button>
+            <div id="last-send"></div>
+            <div id="enter-seq"></div>
+            <div id="enter-hex"></div>
+          </div>
+          <div class="controls-row controls-row-bottom">
+            <div class="size-controls">
+              <label for="pty-cols" data-i18n="cols">Cols</label>
+              <input id="pty-cols" type="number" min="10" max="400" step="1" />
+              <label for="pty-rows" data-i18n="rows">Rows</label>
+              <input id="pty-rows" type="number" min="5" max="200" step="1" />
+              <button id="size-apply" data-i18n="apply">Apply</button>
+              <select id="size-mode" aria-label="Size mode">
+                <option value="pty" data-i18n="mode_pty">Mode: PTY</option>
+                <option value="web" data-i18n="mode_web">Mode: WEB</option>
+              </select>
+            </div>
+            <select id="submit-mode" aria-label="提交模式">
+              <option value="auto" data-i18n="submit_auto">Auto (Terminal Enter)</option>
+              <option value="lf" data-i18n="submit_lf">Enter (LF)</option>
+              <option value="cr" data-i18n="submit_cr">Enter (CR)</option>
+              <option value="crlf" data-i18n="submit_crlf">Enter (CRLF)</option>
+              <option value="doublecr" data-i18n="submit_doublecr">Enter x2 (CR)</option>
+              <option value="shifttabenter" data-i18n="submit_shifttabenter">Shift+Tab + Enter</option>
+              <option value="ctrlenter" data-i18n="submit_ctrlenter">Ctrl+Enter</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <details id="ws-help" style="display:none"></details>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/xterm/lib/xterm.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit/lib/xterm-addon-fit.js"></script>
+    <script>
+      const termEl = document.getElementById("terminal");
+      const inputEl = document.getElementById("input");
+      const sendBtn = document.getElementById("send");
+      const submitBtn = document.getElementById("submit");
+      const keyUpBtn = document.getElementById("key-up");
+      const keyDownBtn = document.getElementById("key-down");
+      const keyLeftBtn = document.getElementById("key-left");
+      const keyRightBtn = document.getElementById("key-right");
+      const keyEscBtn = document.getElementById("key-esc");
+      const keyDelBtn = document.getElementById("key-del");
+      const submitModeEl = document.getElementById("submit-mode");
+      const sessionInfoEl = document.getElementById("session-info");
+      const hooksInfoEl = document.getElementById("hooks-info");
+      const hooksListEl = document.getElementById("hooks-list");
+      const hooksErrorEl = document.getElementById("hooks-error");
+      const hooksClearBtn = document.getElementById("hooks-clear");
+      const ptyColsEl = document.getElementById("pty-cols");
+      const ptyRowsEl = document.getElementById("pty-rows");
+      const sizeApplyBtn = document.getElementById("size-apply");
+      const sizeModeEl = document.getElementById("size-mode");
+      const authOverlayEl = document.getElementById("auth-overlay");
+      const authTokenEl = document.getElementById("auth-token");
+      const authSaveBtn = document.getElementById("auth-save");
+      const authErrorEl = document.getElementById("auth-error");
+      const authIpEl = document.getElementById("auth-ip");
+      const clientIpEl = document.getElementById("client-ip");
+      const appVersionEl = document.getElementById("app-version");
+      const authLogoutBtn = document.getElementById("auth-logout");
+      const sessionModalEl = document.getElementById("session-modal");
+      const sessionModalTitleEl = document.getElementById("session-modal-title");
+      const sessionNameRowEl = document.getElementById("session-name-row");
+      const sessionNameEl = document.getElementById("session-name");
+      const sessionCmdEl = document.getElementById("session-cmd");
+      const sessionShellInteractiveEl = document.getElementById("session-shell-interactive");
+      const sessionConversationProfileEl = document.getElementById("session-conversation-profile");
+      const inputModeApiEl = document.getElementById("input-mode-api");
+      const termContainerEl = document.getElementById("term-container");
+      const sessionOkEl = document.getElementById("session-ok");
+      const sessionCancelEl = document.getElementById("session-cancel");
+      document.querySelectorAll(".example-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sessionCmdEl.value = btn.dataset.cmd || "";
+          sessionCmdEl.focus();
+        });
+      });
+      const statusEl = document.getElementById("status");
+      const statusTextEl = statusEl.querySelector("span[data-i18n]") || statusEl;
+      const lastSendEl = document.getElementById("last-send");
+      const modeEl = document.getElementById("mode");
+      const enterSeqEl = document.getElementById("enter-seq");
+      const enterHexEl = document.getElementById("enter-hex");
+      const wsQuickEl = document.getElementById("ws-quick");
+      const wsQuickCmdEl = document.getElementById("ws-quick-cmd");
+      const wsQuickCopyEl = document.getElementById("ws-quick-copy");
+      const wsQuickMoreEl = document.getElementById("ws-quick-more");
+      const xtermDebugCopyEl = document.getElementById("xterm-debug-copy");
+      const xtermDebugResetEl = document.getElementById("xterm-debug-reset");
+      const wsMoreEl = document.getElementById("ws-more");
+      const wsRawUrlEl = document.getElementById("ws-raw-url");
+      const wsRawCliEl = document.getElementById("ws-raw-cli");
+      const wsWscatCmdEl = document.getElementById("ws-wscat-cmd");
+      const wsCfCmdEl = document.getElementById("ws-cf-cmd");
+      const wsCfWscatEl = document.getElementById("ws-cf-wscat");
+      const convToggleEl = document.getElementById("conv-toggle");
+      const conversationEl = document.getElementById("conversation");
+      const termContainer = document.getElementById("term-container");
+      const statusDot = statusEl.querySelector(".status-dot");
+      let isComposing = false;
+      let termFocused = false;
+      let lastEnterSeq = "\r";
+      let lastEnterSeqRaw = "";
+      const LANG_KEY = "copilot_proxy_lang";
+      const i18n = {
+        en: {
+          app_title: "Copilot Proxy Web",
+          lang_label: "Lang",
+          auth_title: "Token Required",
+          auth_placeholder: "Enter token",
+          auth_confirm: "Confirm",
+          session_modal_title: "Create session",
+          session_tab_name: "Tab name",
+          session_tab_placeholder: "default",
+          session_command: "Command",
+          session_command_placeholder: "copilot --model gpt-5-mini",
+          session_shell_interactive: "Interactive shell",
+          session_shell_note: "loads shell rc files",
+          input_mode_api: "API input",
+          session_conversation_profile: "Conversation profile",
+          session_profile_copilot: "GitHub Copilot CLI",
+          session_profile_none: "None",
+          examples_title: "Examples",
+          cancel: "Cancel",
+          start: "Start",
+          input_placeholder: "Type here (Shift+Enter newline, Enter send)",
+          send: "Send",
+          submit: "Submit",
+          hooks_none: "hooks: (none)",
+          hooks_clear: "Clear Hooks",
+          cols: "Cols",
+          rows: "Rows",
+          apply: "Apply",
+          mode_pty: "Mode: PTY",
+          mode_web: "Mode: WEB",
+          submit_auto: "Auto (Terminal Enter)",
+          submit_lf: "Enter (LF)",
+          submit_cr: "Enter (CR)",
+          submit_crlf: "Enter (CRLF)",
+          submit_doublecr: "Enter x2 (CR)",
+          submit_shifttabenter: "Shift+Tab + Enter",
+          submit_ctrlenter: "Ctrl+Enter",
+          status_connecting: "Connecting...",
+          ws_cli_label: "WS CLI",
+          copy: "Copy",
+          copied: "Copied",
+          more: "More",
+          less: "Less",
+          debug_copy: "Copy xterm debug",
+          debug_reset: "Reset xterm debug",
+          raw_ws: "Raw WS",
+          cloudflare: "Cloudflare",
+          access_token_note: "Access Token: Zero Trust Dashboard → Access → Service credentials → Service Tokens → Create → Client ID / Client Secret",
+          status_connected: "Connected ({id})",
+          status_disconnected: "Disconnected",
+          status_disconnected_with_id: "Disconnected ({id})",
+          status_no_session: "No session",
+          prompt_create_session: "Create session",
+          prompt_command_tab: "Command to run in this tab",
+          prompt_create_default: "Create default session",
+        },
+        "zh-TW": {
+          app_title: "Copilot Proxy Web",
+          lang_label: "語言",
+          auth_title: "需要 Token",
+          auth_placeholder: "輸入 token",
+          auth_confirm: "確認",
+          session_modal_title: "建立 Session",
+          session_tab_name: "Tab 名稱",
+          session_tab_placeholder: "default",
+          session_command: "Command",
+          session_command_placeholder: "copilot --model gpt-5-mini",
+          session_shell_interactive: "互動式 Shell",
+          session_shell_note: "載入 shell 設定檔",
+          input_mode_api: "API 輸入",
+          session_conversation_profile: "對話 profile",
+          session_profile_copilot: "GitHub Copilot CLI",
+          session_profile_none: "不使用",
+          examples_title: "範例",
+          cancel: "取消",
+          start: "開始",
+          input_placeholder: "輸入訊息（Shift+Enter 換行，Enter 送出）",
+          send: "送出",
+          submit: "提交",
+          hooks_none: "hooks: (none)",
+          hooks_clear: "清除 Hooks",
+          cols: "Cols",
+          rows: "Rows",
+          apply: "套用",
+          mode_pty: "Mode: PTY",
+          mode_web: "Mode: WEB",
+          submit_auto: "Auto (Terminal Enter)",
+          submit_lf: "Enter (LF)",
+          submit_cr: "Enter (CR)",
+          submit_crlf: "Enter (CRLF)",
+          submit_doublecr: "Enter x2 (CR)",
+          submit_shifttabenter: "Shift+Tab + Enter",
+          submit_ctrlenter: "Ctrl+Enter",
+          status_connecting: "連線中...",
+          ws_cli_label: "WS CLI",
+          copy: "複製",
+          copied: "已複製",
+          more: "更多",
+          less: "收合",
+          debug_copy: "複製 xterm debug",
+          debug_reset: "清空 xterm debug",
+          raw_ws: "Raw WS",
+          cloudflare: "Cloudflare",
+          access_token_note: "Access Token：Zero Trust Dashboard → Access → Service credentials → Service Tokens → Create → Client ID / Client Secret",
+          status_connected: "已連線 ({id})",
+          status_disconnected: "已斷線",
+          status_disconnected_with_id: "已斷線 ({id})",
+          status_no_session: "尚未建立 session",
+          prompt_create_session: "建立 Session",
+          prompt_command_tab: "在此 tab 執行的命令",
+          prompt_create_default: "建立 default session",
+        },
+      };
+      function getLang() {
+        const saved = localStorage.getItem(LANG_KEY);
+        if (saved) return saved;
+        const nav = (navigator.language || "en").toLowerCase();
+        return nav.startsWith("zh") ? "zh-TW" : "en";
+      }
+      let lang = getLang();
+      function t(key, vars = {}) {
+        const dict = i18n[lang] || i18n.en;
+        const raw = dict[key] || i18n.en[key] || key;
+        return raw.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+      }
+      function applyI18n() {
+        document.documentElement.lang = lang;
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          el.textContent = t(key);
+        });
+        document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+          const key = el.getAttribute("data-i18n-placeholder");
+          el.setAttribute("placeholder", t(key));
+        });
+        const select = document.getElementById("lang-select");
+        if (select) select.value = lang;
+        const moreBtn = document.getElementById("ws-quick-more");
+        const morePanel = document.getElementById("ws-more");
+        if (moreBtn && morePanel) {
+          moreBtn.textContent = morePanel.classList.contains("hidden") ? t("more") : t("less");
+        }
+      }
+      const SIZE_MODE_KEY = "copilot_proxy_size_mode";
+      let sizeMode = localStorage.getItem(SIZE_MODE_KEY) || "pty";
+      sizeModeEl.value = sizeMode;
+      const langSelectEl = document.getElementById("lang-select");
+      applyI18n();
+      if (langSelectEl) {
+        langSelectEl.value = lang;
+        langSelectEl.addEventListener("change", (e) => {
+          lang = e.target.value || "en";
+          localStorage.setItem(LANG_KEY, lang);
+          applyI18n();
+          updateWsQuickCmd();
+          if (currentSessionId && currentWsSessionId === currentSessionId && ws && ws.readyState === WebSocket.OPEN) {
+            setStatus(t("status_connected", { id: currentSessionId }), "#2ecc71");
+          }
+        });
+      }
+
+      const term = new Terminal({
+        cursorBlink: true,
+        scrollback: 2000,
+        fontSize: 13,
+        fontFamily:
+          "ui-monospace, SFMono-Regular, Menlo, Consolas, Liberation Mono, monospace",
+        theme: {
+          background: "#111111",
+          foreground: "#e6e6e6",
+        },
+      });
+      // mount the xterm into the term-container so tabs can sit above
+      term.open(termContainer);
+      const fitAddon = new FitAddon.FitAddon();
+      term.loadAddon(fitAddon);
+      const DEBUG_XTERM_KEY = "cp_debug_xterm";
+      let debugXtermEnabled = (() => {
+        try {
+          const v = localStorage.getItem(DEBUG_XTERM_KEY);
+          return v === "1" || v === "true" || v === "on";
+        } catch {
+          return false;
+        }
+      })();
+      const xtermDebugLines = [];
+      const XTERM_DEBUG_MAX_LINES = 2000;
+      function syncDebugModeUI() {
+        const show = Boolean(debugXtermEnabled);
+        if (xtermDebugCopyEl) xtermDebugCopyEl.style.display = show ? "" : "none";
+        if (xtermDebugResetEl) xtermDebugResetEl.style.display = show ? "" : "none";
+      }
+      function enableDebugMode() {
+        try {
+          localStorage.setItem(DEBUG_XTERM_KEY, "1");
+        } catch {
+          // ignore storage failures
+        }
+        debugXtermEnabled = true;
+        syncDebugModeUI();
+      }
+      function disableDebugMode() {
+        try {
+          localStorage.removeItem(DEBUG_XTERM_KEY);
+        } catch {
+          // ignore storage failures
+        }
+        debugXtermEnabled = false;
+        syncDebugModeUI();
+      }
+      window.enableDebugMode = enableDebugMode;
+      window.disableDebugMode = disableDebugMode;
+      syncDebugModeUI();
+
+      function xtermDbg(event, extra = {}) {
+        if (!debugXtermEnabled) return;
+        const viewport = term?.element?.querySelector(".xterm-viewport");
+        const scrollArea = term?.element?.querySelector(".xterm-scroll-area");
+        const payload = Object.assign(
+          {
+            event,
+            ts: new Date().toISOString(),
+            sizeMode,
+            cols: term?.cols,
+            rows: term?.rows,
+            bufferLen: term?.buffer?.active?.length,
+            viewportH: viewport?.clientHeight,
+            viewportScrollTop: viewport?.scrollTop,
+            viewportScrollH: viewport?.scrollHeight,
+            scrollAreaH: scrollArea?.style?.height,
+            termContainerH: termContainerEl?.clientHeight,
+            terminalH: term?.element?.clientHeight,
+          },
+          extra
+        );
+        let line = "";
+        try {
+          line = JSON.stringify(payload);
+        } catch {
+          line = String(payload?.event || "xterm-debug");
+        }
+        xtermDebugLines.push(`[xterm-debug] ${line}`);
+        if (xtermDebugLines.length > XTERM_DEBUG_MAX_LINES) {
+          xtermDebugLines.splice(0, xtermDebugLines.length - XTERM_DEBUG_MAX_LINES);
+        }
+        console.log(`[xterm-debug] ${line}`);
+      }
+
+      function fitXterm(reason) {
+        if (sizeMode !== "web") {
+          xtermDbg("fit:skip", { reason, why: "sizeMode!=web" });
+          return;
+        }
+        xtermDbg("fit:start", { reason });
+        fitAddon.fit();
+        xtermDbg("fit:done", { reason });
+      }
+
+      function scrollXtermBottom(reason) {
+        xtermDbg("scrollToBottom:start", { reason });
+        term.scrollToBottom();
+        xtermDbg("scrollToBottom:done", { reason });
+      }
+
+      // In PTY mode, keep local and backend row counts aligned to avoid clipping.
+      function displayRowsForPty(rows) {
+        const n = Number(rows);
+        if (!Number.isFinite(n)) return rows;
+        if (sizeMode !== "pty") return n;
+        const cssCellH = term?._core?._renderService?.dimensions?.css?.cell?.height;
+        const cellH = Number(cssCellH);
+        const containerH = Number(termContainerEl?.clientHeight || 0);
+        if (!Number.isFinite(cellH) || cellH <= 0 || containerH <= 0) {
+          return n;
+        }
+        // Use ceil so a fractional final row is still counted instead of clipping one line.
+        const maxVisibleRows = Math.max(1, Math.ceil(containerH / cellH));
+        const displayRows = Math.max(1, Math.min(n, maxVisibleRows));
+        xtermDbg("pty-display-rows", { requestedRows: n, cellH, containerH, maxVisibleRows, displayRows });
+        return displayRows;
+      }
+
+      function refreshPtyLocalViewport() {
+        if (sizeMode !== "pty") return null;
+        const cols = Number(ptyColsEl.value);
+        const rows = Number(ptyRowsEl.value);
+        if (!Number.isFinite(cols) || !Number.isFinite(rows)) return null;
+        const displayRows = displayRowsForPty(rows);
+        term.resize(cols, displayRows);
+        xtermDbg("pty-local-resize", { cols, rows, displayRows });
+        return { cols, rows, displayRows };
+      }
+
+      fitXterm("init");
+
+      // xterm tabs session management
+      const xtermTabList = document.getElementById('xterm-tab-list');
+      const xtermNewBtn = document.getElementById('xterm-new');
+      let xtermSessions = new Map();
+      let activeXtermId = null;
+
+      // bind xterm tabs to backend session IDs when possible
+      function ensureXtermBoundToSession(sessionId) {
+        // reuse existing tab for sessionId or create one
+        for (const [k, v] of xtermSessions.entries()) {
+          if (v.sessionId === sessionId) return k;
+        }
+        const id = sessionId || ('x' + Math.random().toString(36).slice(2,7));
+        xtermSessions.set(id, { buffer: '', sessionId });
+        return id;
+      }
+
+
+      function renderXtermTabs() {
+        xtermTabList.innerHTML = '';
+        for (const id of xtermSessions.keys()) {
+          const meta = xtermSessions.get(id) || {};
+          const el = document.createElement('div');
+          const started = meta.sessionId ? sessionMeta.get(meta.sessionId)?.started !== false : true;
+          el.className = 'xterm-tab' + (id === activeXtermId ? ' active' : '') + (started ? '' : ' stopped');
+          el.textContent = meta.title || id;
+          const close = document.createElement('span');
+          close.className = 'xterm-tab-close';
+          close.textContent = '×';
+          close.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            // if this tab is bound to a backend session, delete that session
+            if (meta.sessionId) {
+              deleteSession(meta.sessionId);
+            }
+            xtermSessions.delete(id);
+            if (activeXtermId === id) {
+              activeXtermId = Array.from(xtermSessions.keys())[0] || null;
+            }
+            switchToXterm(activeXtermId);
+            renderXtermTabs();
+          });
+          el.appendChild(close);
+          el.addEventListener('click', () => {
+            if (id === activeXtermId) return;
+            // if this tab is bound to a backend session, connect to it
+            if (meta.sessionId) {
+              currentSessionId = meta.sessionId;
+              const url = new URL(location.href);
+              url.searchParams.set('sessionId', currentSessionId);
+              history.replaceState(null, '', url.toString());
+              const started = sessionMeta.get(meta.sessionId)?.started !== false;
+              if (started) {
+                connectWebSocket(currentSessionId);
+                loadHooks();
+              } else {
+                if (ws && ws.readyState === WebSocket.OPEN) ws.close();
+                setStatus(t("status_disconnected_with_id", { id: currentSessionId }), "#e67e22");
+              }
+              updateSessionInfo();
+            }
+            switchToXterm(id);
+            fitXterm("xterm-tab-click");
+            sendResize();
+            renderXtermTabs();
+          });
+          xtermTabList.appendChild(el);
+        }
+      }
+
+      function rebuildXtermTabsFromSessions(sessions) {
+        const prevActive = activeXtermId;
+        const next = new Map();
+        for (const session of sessions) {
+          const existingId = session.id;
+          const prior = xtermSessions.get(existingId) || {};
+          next.set(existingId, {
+            buffer: prior.buffer || "",
+            sessionId: session.id,
+            title: session.id,
+          });
+        }
+        xtermSessions = next;
+        if (!activeXtermId || !xtermSessions.has(activeXtermId)) {
+          activeXtermId = sessions[0]?.id || null;
+        }
+        renderXtermTabs();
+        if (activeXtermId && activeXtermId !== prevActive) {
+          switchToXterm(activeXtermId);
+        }
+      }
+
+      function switchToXterm(id) {
+        xtermDbg("switchToXterm:start", { id, activeXtermIdBefore: activeXtermId });
+        if (!id) {
+          term.clear();
+          xtermDbg("switchToXterm:clear", {});
+          return;
+        }
+        activeXtermId = id;
+        const meta = xtermSessions.get(id);
+        term.reset();
+        xtermDbg("switchToXterm:reset", {
+          id,
+          hasBuffer: Boolean(meta && meta.buffer),
+          bufferLen: meta?.buffer?.length || 0,
+        });
+        if (meta && meta.buffer) {
+          term.write(meta.buffer, () => {
+            scrollXtermBottom("switchToXterm-buffer-replay");
+            requestAnimationFrame(() => {
+              scrollXtermBottom("switchToXterm-buffer-replay-raf");
+            });
+            setTimeout(() => {
+              scrollXtermBottom("switchToXterm-buffer-replay-delay");
+            }, 24);
+          });
+        }
+      }
+
+      xtermNewBtn.addEventListener('click', async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        await createSession();
+      });
+
+      // record incoming data into active session buffer
+      function recordToActiveSession(data) {
+        if (!activeXtermId) return;
+        const meta = xtermSessions.get(activeXtermId) || { buffer: '' };
+        meta.buffer = (meta.buffer || '') + data;
+        xtermSessions.set(activeXtermId, meta);
+      }
+
+      function sendResize() {
+        if (sizeMode !== "web") return;
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const dims = term._core?._renderService?.dimensions;
+        const cols = term.cols;
+        const rows = term.rows;
+        ws.send(JSON.stringify({ type: "resize", cols, rows }));
+      }
+
+      window.addEventListener("resize", () => {
+        if (sizeMode === "web") {
+          fitXterm("window-resize");
+          sendResize();
+          return;
+        }
+        schedulePtyResizeSync("window-resize");
+      });
+
+      let currentSessionId = new URLSearchParams(location.search).get("sessionId") || null;
+      let ws;
+      let currentWsSessionId = null;
+      const TAB_COUNTER_KEY = "copilot_proxy_tab_counter";
+      const encoder = new TextEncoder();
+      const AUTH_KEY = "copilot_proxy_token";
+      let authToken = sessionStorage.getItem(AUTH_KEY) || "";
+      let authRequired = null;
+      let currentUser = "";
+      updateWsQuickCmd();
+
+      function encodeAuthToken(token) {
+        const b64 = btoa(token).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+        return `auth.${b64}`;
+      }
+
+      function showAuthOverlay(show) {
+        authOverlayEl.classList.toggle("show", show);
+        if (show) {
+          if (authErrorEl) authErrorEl.textContent = "";
+          setSessionUser("");
+          stopConversationPoll();
+        }
+      }
+
+      function setClientIp(ip) {
+        if (!ip) return;
+        if (clientIpEl) clientIpEl.textContent = `IP: ${ip}`;
+        if (authIpEl) authIpEl.textContent = `IP: ${ip}`;
+      }
+
+      function setAppVersion(version) {
+        if (!version || !appVersionEl) return;
+        appVersionEl.textContent = `v${version}`;
+      }
+
+      function setSessionUser(user) {
+        currentUser = user || "";
+        updateSessionTitle();
+      }
+
+      function updateSessionTitle() {
+        if (!sessionModalTitleEl) return;
+        const baseTitle =
+          sessionModalTitleEl.dataset.baseTitle || sessionModalTitleEl.textContent || t("session_modal_title");
+        sessionModalTitleEl.dataset.baseTitle = baseTitle;
+        if (currentUser) {
+          sessionModalTitleEl.textContent = `${baseTitle} (Running user: ${currentUser})`;
+        } else {
+          sessionModalTitleEl.textContent = baseTitle;
+        }
+      }
+
+      function setLogoutVisible(show) {
+        if (!authLogoutBtn) return;
+        authLogoutBtn.classList.toggle("hidden", !show);
+      }
+
+      function requireAuth() {
+        if (authRequired === false) return true;
+        if (authToken) {
+          showAuthOverlay(false);
+          return true;
+        }
+        if (authRequired === true) {
+          showAuthOverlay(true);
+          return false;
+        }
+        return true;
+      }
+
+      function setStatus(text, color) {
+        statusTextEl.textContent = text;
+        statusDot.style.background = color;
+      }
+
+      function parseTabIndex(value) {
+        const match = String(value || "").trim().match(/^tab(\d{2,})$/i);
+        if (!match) return 0;
+        const idx = Number(match[1]);
+        return Number.isFinite(idx) ? idx : 0;
+      }
+
+      function getMaxExistingTabIndex() {
+        let max = 0;
+        for (const [id] of sessionMeta.entries()) {
+          const idx = parseTabIndex(id);
+          if (idx > max) max = idx;
+        }
+        return max;
+      }
+
+      function getSavedTabCounter() {
+        const raw = localStorage.getItem(TAB_COUNTER_KEY);
+        const num = Number(raw);
+        return Number.isFinite(num) && num > 0 ? num : 0;
+      }
+
+      function saveTabCounter(value) {
+        if (!Number.isFinite(value) || value <= 0) return;
+        localStorage.setItem(TAB_COUNTER_KEY, String(Math.floor(value)));
+      }
+
+      function nextDefaultTabName() {
+        const next = Math.max(getSavedTabCounter(), getMaxExistingTabIndex()) + 1;
+        return `tab${String(next).padStart(2, "0")}`;
+      }
+
+      function rememberUsedTabName(name) {
+        const idx = parseTabIndex(name);
+        if (!idx) return;
+        saveTabCounter(Math.max(getSavedTabCounter(), idx));
+      }
+
+      function connectWebSocket(sessionId) {
+        xtermDbg("ws-connect:start", { sessionId, currentWsSessionId, readyState: ws?.readyState });
+        if (!requireAuth()) return;
+        if (!sessionId) return;
+        if (
+          ws &&
+          (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) &&
+          currentWsSessionId === sessionId
+        ) {
+          return;
+        }
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        }
+        currentWsSessionId = sessionId;
+        if (conversationView) startConversationSession();
+        term.reset();
+        // ensure there's a tab bound to this backend session and activate it
+        const boundTab = ensureXtermBoundToSession(sessionId);
+        activeXtermId = boundTab;
+        renderXtermTabs();
+        const meta = xtermSessions.get(boundTab);
+        const hasBuffer = Boolean(meta && meta.buffer);
+        switchToXterm(boundTab);
+        const wsUrl =
+          (location.protocol === "https:" ? "wss://" : "ws://") +
+          location.host +
+          "/ws?sessionId=" +
+          encodeURIComponent(sessionId);
+        const protocols = authToken ? [encodeAuthToken(authToken)] : [];
+        ws = protocols.length > 0 ? new WebSocket(wsUrl, protocols) : new WebSocket(wsUrl);
+        ws.binaryType = "arraybuffer";
+        let skipHistoryOnce = hasBuffer;
+        let initialReplayActive = true;
+        let initialReplayTimer = null;
+        xtermDbg("ws-connect:prepared", { sessionId, hasBuffer, skipHistoryOnce, initialReplayActive });
+        // TODO: investigate xterm rendering duplication; keep disabled until root cause is clear.
+        // let lastWsChunk = "";
+        // let lastWsChunkTs = 0;
+        // const DUP_WINDOW_MS = 250;
+        // const DUP_MIN_LEN = 32;
+        ws.addEventListener("open", () => {
+          xtermDbg("ws-open", { sessionId, sizeMode });
+          setStatus(t("status_connected", { id: sessionId }), "#2ecc71");
+          sendBtn.disabled = false;
+          if (sizeMode === "web") {
+            fitXterm("ws-open-size-mode-web");
+            sendResize();
+            setTimeout(sendResize, 100);
+            // Run one extra fit after layout settles to avoid partial viewport on refresh.
+            setTimeout(() => {
+              if (sizeMode !== "web") return;
+              fitXterm("ws-open-delayed");
+              sendResize();
+              scrollXtermBottom("ws-open-delayed");
+            }, 220);
+          } else {
+            const cols = Number(ptyColsEl.value);
+            const rows = Number(ptyRowsEl.value);
+            if (Number.isFinite(cols) && Number.isFinite(rows)) {
+              schedulePtyResizeSync("ws-open-pty");
+            }
+          }
+        });
+
+        ws.addEventListener("close", () => {
+          xtermDbg("ws-close", { sessionId });
+          if (ws && ws.readyState === WebSocket.CLOSED) {
+            ws = null;
+          }
+          if (initialReplayTimer) {
+            clearTimeout(initialReplayTimer);
+            initialReplayTimer = null;
+          }
+          if (currentWsSessionId === sessionId) {
+            currentWsSessionId = null;
+          }
+          setStatus(t("status_disconnected"), "#e74c3c");
+          sendBtn.disabled = true;
+          if (!authToken && authRequired !== false) {
+            authRequired = true;
+            showAuthOverlay(true);
+          }
+        });
+
+        ws.addEventListener("message", (event) => {
+          xtermDbg("ws-message:raw", {
+            sessionId,
+            type: typeof event.data,
+            len: typeof event.data === "string" ? event.data.length : event.data?.byteLength || 0,
+            skipHistoryOnce,
+          });
+          if (skipHistoryOnce) {
+            skipHistoryOnce = false;
+            xtermDbg("ws-message:skipHistoryOnce", { sessionId });
+            return;
+          }
+          const data = event.data;
+          if (pendingEnter && typeof data === "string") {
+            if (!pendingEnter.token || data.includes(pendingEnter.token)) {
+              sendBinary(1, FOCUS_IN);
+              sendBinary(1, pendingEnter.seq);
+              setTimeout(() => {
+                sendBinary(1, FOCUS_OUT);
+              }, SUBMIT_DELAY_MS + 20);
+              clearTimeout(pendingEnter.timeoutId);
+              pendingEnter = null;
+            }
+          }
+          // if (typeof data === "string" && data.length >= DUP_MIN_LEN) {
+          //   const now = Date.now();
+          //   if (data === lastWsChunk && now - lastWsChunkTs < DUP_WINDOW_MS) {
+          //     return;
+          //   }
+          //   lastWsChunk = data;
+          //   lastWsChunkTs = now;
+          // } else {
+          //   lastWsChunk = "";
+          //   lastWsChunkTs = 0;
+          // }
+          xtermDbg("ws-message", {
+            sessionId,
+            type: typeof data,
+            len: typeof data === "string" ? data.length : data?.byteLength || 0,
+            initialReplayActive,
+            skipHistoryOnce,
+          });
+          term.write(data, () => {
+            xtermDbg("ws-write-callback", {
+              sessionId,
+              len: typeof data === "string" ? data.length : data?.byteLength || 0,
+              initialReplayActive,
+            });
+            if (initialReplayActive) {
+              scrollXtermBottom("ws-initial-replay");
+              requestAnimationFrame(() => {
+                scrollXtermBottom("ws-initial-replay-raf");
+              });
+              setTimeout(() => {
+                scrollXtermBottom("ws-initial-replay-delay");
+              }, 24);
+            }
+          });
+          if (initialReplayTimer) clearTimeout(initialReplayTimer);
+          initialReplayTimer = setTimeout(() => {
+            initialReplayActive = false;
+            initialReplayTimer = null;
+          }, 250);
+          // also record output to the active xterm session buffer
+          recordToActiveSession(data);
+        });
+      }
+
+      function updateWsQuickCmd() {
+        const session = currentSessionId || "default";
+        if (!currentSessionId || !activeXtermId || xtermSessions.size === 0) {
+          wsQuickEl.classList.add("hidden");
+          wsMoreEl.classList.add("hidden");
+          return;
+        }
+        wsQuickEl.classList.remove("hidden");
+        const base =
+          (location.protocol === "https:" ? "wss://" : "ws://") +
+          location.host +
+          "/ws";
+        const tokenArg = authToken
+          ? ` --token ${authToken}`
+          : (authRequired === true ? " --token <AUTH_TOKEN>" : "");
+        const cmd = `npx copilot-proxy-web wc --url ${base} --sessionId ${session}${tokenArg}`;
+        wsQuickCmdEl.textContent = cmd;
+        const rawUrl = `${base}?sessionId=${encodeURIComponent(session)}`;
+        wsRawUrlEl.textContent = rawUrl;
+        wsRawCliEl.textContent = `npx copilot-proxy-web wc --url ${base} --sessionId ${session}${tokenArg}`;
+        if (authToken) {
+          const authProto = encodeAuthToken(authToken);
+          wsWscatCmdEl.textContent = `wscat -c ${rawUrl} -s "${authProto}"`;
+        } else {
+          wsWscatCmdEl.textContent = `wscat -c ${rawUrl}`;
+        }
+        const isLocal =
+          location.hostname === "localhost" ||
+          location.hostname === "127.0.0.1" ||
+          location.hostname === "";
+        const cfHost = isLocal ? "YOUR_HOST" : location.host;
+        const tokenPart = authToken ? ` --token ${authToken}` : "";
+        wsCfCmdEl.textContent =
+          `npx copilot-proxy-web wc --url wss://${cfHost}/ws --sessionId default${tokenPart} --cf-access-id YOUR_ACCESS_ID --cf-access-secret YOUR_ACCESS_SECRET`;
+        const cfAuthPart = authToken ? ` -s "${encodeAuthToken(authToken)}"` : "";
+        wsCfWscatEl.textContent =
+          `wscat -c wss://${cfHost}/ws?sessionId=default -H "CF-Access-Client-Id: YOUR_ACCESS_ID" -H "CF-Access-Client-Secret: YOUR_ACCESS_SECRET"${cfAuthPart}`;
+      }
+
+      async function copyText(text, buttonEl) {
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          if (buttonEl) {
+            const prior = buttonEl.textContent;
+            buttonEl.textContent = t("copied");
+            setTimeout(() => {
+              buttonEl.textContent = prior;
+            }, 1200);
+          }
+        } catch {
+          const tmp = document.createElement("textarea");
+          tmp.value = text;
+          document.body.appendChild(tmp);
+          tmp.select();
+          document.execCommand("copy");
+          tmp.remove();
+        }
+      }
+
+      wsQuickCopyEl.addEventListener("click", async () => {
+        await copyText(wsQuickCmdEl.textContent || "", wsQuickCopyEl);
+      });
+      if (xtermDebugCopyEl) {
+        xtermDebugCopyEl.addEventListener("click", async () => {
+          const dump = xtermDebugLines.length > 0 ? xtermDebugLines.join("\n") : "[xterm-debug] (empty)";
+          await copyText(dump, xtermDebugCopyEl);
+        });
+      }
+      if (xtermDebugResetEl) {
+        xtermDebugResetEl.addEventListener("click", async () => {
+          xtermDebugLines.length = 0;
+          try {
+            await navigator.clipboard.writeText("");
+          } catch {
+            // ignore clipboard clear failures (permission/browser policy)
+          }
+          const prior = xtermDebugResetEl.textContent;
+          xtermDebugResetEl.textContent = t("copied");
+          setTimeout(() => {
+            xtermDebugResetEl.textContent = prior;
+          }, 800);
+        });
+      }
+
+      wsQuickMoreEl.addEventListener("click", () => {
+        wsMoreEl.classList.toggle("hidden");
+        wsQuickMoreEl.textContent = wsMoreEl.classList.contains("hidden") ? t("more") : t("less");
+      });
+
+      document.querySelectorAll(".ws-more-copy").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const kind = btn.getAttribute("data-copy");
+          if (kind === "raw") await copyText(wsRawUrlEl.textContent || "", btn);
+          if (kind === "raw-cli") await copyText(wsRawCliEl.textContent || "", btn);
+          if (kind === "wscat") await copyText(wsWscatCmdEl.textContent || "", btn);
+          if (kind === "cf") await copyText(wsCfCmdEl.textContent || "", btn);
+          if (kind === "cf-wscat") await copyText(wsCfWscatEl.textContent || "", btn);
+        });
+      });
+
+      function sendBinary(type, text) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const bytes = encoder.encode(text);
+        const buf = new Uint8Array(bytes.length + 1);
+        buf[0] = type;
+        buf.set(bytes, 1);
+        ws.send(buf);
+      }
+
+      function getEchoToken(text) {
+        if (!text) return "";
+        const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        if (lines.length === 0) return "";
+        const token = lines[lines.length - 1];
+        return token.length > 120 ? token.slice(0, 120) : token;
+      }
+
+      function makePasteSeq(text) {
+        const normalized = String(text).replace(/\r?\n/g, "\n");
+        return `\u001b[200~${normalized}\u001b[201~`;
+      }
+
+      function extractEnterSeq(data) {
+        if (data === "\r" || data === "\n" || data === "\r\n") return data;
+        let seq = "";
+        for (const ch of data) {
+          if (ch === "\r" || ch === "\n") seq += ch;
+        }
+        return seq;
+      }
+
+      term.onKey(({ key, domEvent }) => {
+        if (domEvent.key === "Enter") {
+          lastEnterSeq = "\r";
+          lastEnterSeqRaw = "\r";
+          const escaped = lastEnterSeq.replace(/\r/g, "\\r").replace(/\n/g, "\\n");
+          enterSeqEl.textContent = `EnterSeq: ${escaped}`;
+          const hex = Array.from(new TextEncoder().encode(lastEnterSeqRaw))
+            .map((b) => b.toString(16).padStart(2, "0"))
+            .join("");
+          enterHexEl.textContent = `EnterHex: ${hex}`;
+        }
+      });
+      setTimeout(() => {
+        if (term.textarea) {
+          term.textarea.addEventListener("focus", () => {
+            termFocused = true;
+          });
+          term.textarea.addEventListener("blur", () => {
+            termFocused = false;
+          });
+        }
+      }, 0);
+
+      term.onData((data) => {
+        // Guard against accidental key repeat floods in the browser.
+        if (data.length === 1) {
+          const now = Date.now();
+          if (!term._repeatGuard) {
+            term._repeatGuard = { ch: data, start: now, count: 1 };
+          } else if (term._repeatGuard.ch === data) {
+            const within = now - term._repeatGuard.start;
+            term._repeatGuard.count += 1;
+            if (within < 150 && term._repeatGuard.count >= 4) {
+              return;
+            }
+          } else {
+            term._repeatGuard = { ch: data, start: now, count: 1 };
+          }
+        }
+        sendBinary(1, data);
+        if (data.includes("\x0c")) {
+          term.clear();
+          if (activeXtermId) {
+            const meta = xtermSessions.get(activeXtermId) || {};
+            meta.buffer = "";
+            xtermSessions.set(activeXtermId, meta);
+          }
+        }
+        modeEl.textContent = "MODE: CONTROL";
+        if (data.includes("\r") || data.includes("\n")) {
+          const escaped = data.replace(/\r/g, "\\r").replace(/\n/g, "\\n");
+          enterSeqEl.textContent = `EnterSeq: ${escaped}`;
+        }
+      });
+
+      let sending = false;
+      const SUBMIT_DELAY_MS = 50;
+      const ECHO_WAIT_MS = 600;
+      let pendingEnter = null;
+      let ptyResizeSyncTimer = null;
+      let lastPtyResizeSync = { cols: null, rows: null };
+
+      const FOCUS_IN = "\u001b[I";
+      const FOCUS_OUT = "\u001b[O";
+
+      function getSubmitSeq() {
+        const mode = submitModeEl.value;
+        if (mode === "auto") {
+          return lastEnterSeqRaw || lastEnterSeq || "\r";
+        }
+        if (mode === "cr") return "\r";
+        if (mode === "crlf") return "\r\n";
+        if (mode === "doublecr") return "\r\r";
+        if (mode === "shifttabenter") return "\u001b[Z\r";
+        if (mode === "ctrlenter") return "\u001b[13;5u";
+        if (mode === "lf") return "\n";
+        return "\r\n";
+      }
+
+      function sendCurrentInput() {
+        if (!requireAuth()) return;
+        if (!currentSessionId) return;
+        const text = inputEl.value;
+        if (!text.trim()) return;
+        if (sending) return;
+        sending = true;
+        const enterSeq = getSubmitSeq();
+        (async () => {
+          try {
+            if (inputModeApiEl && inputModeApiEl.checked) {
+              const res = await fetchWithAuth(
+                `/api/sessions/${encodeURIComponent(currentSessionId)}/keys`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    data: FOCUS_IN + makePasteSeq(text),
+                  }),
+                }
+              );
+              if (!res || !res.ok) return;
+              await new Promise((resolve) => setTimeout(resolve, SUBMIT_DELAY_MS));
+              submitOnly();
+              setTimeout(() => {
+                submitOnly();
+              }, 40);
+            } else {
+              const res = await fetchWithAuth(
+                `/api/sessions/${encodeURIComponent(currentSessionId)}/keys`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    data: FOCUS_IN + makePasteSeq(text),
+                  }),
+                }
+              );
+              if (!res || !res.ok) return;
+              await new Promise((resolve) => setTimeout(resolve, SUBMIT_DELAY_MS));
+              submitOnly();
+              setTimeout(() => {
+                submitOnly();
+              }, 40);
+            }
+            lastSendEl.textContent = `已送出 ${text.length} 字 @ ${new Date().toLocaleTimeString()}`;
+            inputEl.value = "";
+            inputEl.focus();
+            modeEl.textContent = "MODE: INPUT";
+          } catch {
+            // ignore
+          } finally {
+            sending = false;
+          }
+        })();
+      }
+
+      function submitOnly() {
+        const seq = getSubmitSeq();
+        if (inputModeApiEl && inputModeApiEl.checked) {
+          if (!currentSessionId) return;
+          fetchWithAuth(`/api/sessions/${encodeURIComponent(currentSessionId)}/keys`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ data: FOCUS_IN + seq }),
+          }).catch(() => {});
+        } else {
+          if (!ws || ws.readyState !== WebSocket.OPEN) return;
+          sendBinary(1, FOCUS_IN);
+          sendBinary(1, seq);
+        }
+        lastSendEl.textContent = `已提交 @ ${new Date().toLocaleTimeString()}`;
+        modeEl.textContent = "MODE: INPUT";
+      }
+
+      function schedulePtyResizeSync(reason) {
+        if (sizeMode !== "pty") return;
+        if (!currentSessionId) return;
+        if (ptyResizeSyncTimer) clearTimeout(ptyResizeSyncTimer);
+        ptyResizeSyncTimer = setTimeout(() => {
+          const result = refreshPtyLocalViewport();
+          if (!result) return;
+          const { cols, rows, displayRows } = result;
+          if (lastPtyResizeSync.cols === cols && lastPtyResizeSync.rows === displayRows) {
+            return;
+          }
+          lastPtyResizeSync = { cols, rows: displayRows };
+          if (displayRows !== rows) {
+            ptyRowsEl.value = displayRows;
+          }
+          xtermDbg("pty-backend-resize", { reason, cols, requestedRows: rows, displayRows });
+          resizeSession(cols, displayRows);
+        }, 40);
+      }
+
+      function sendKey(seq) {
+        if (!requireAuth()) return;
+        if (!currentSessionId) return;
+        if (inputModeApiEl && inputModeApiEl.checked) {
+          fetchWithAuth(`/api/sessions/${encodeURIComponent(currentSessionId)}/keys`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ data: seq }),
+          }).catch(() => {});
+          return;
+        }
+        sendBinary(1, seq);
+      }
+
+      sendBtn.addEventListener("click", () => {
+        sendCurrentInput();
+      });
+      submitBtn.addEventListener("click", () => {
+        submitOnly();
+      });
+      if (keyUpBtn) keyUpBtn.addEventListener("click", () => sendKey("\u001b[A"));
+      if (keyDownBtn) keyDownBtn.addEventListener("click", () => sendKey("\u001b[B"));
+      if (keyRightBtn) keyRightBtn.addEventListener("click", () => sendKey("\u001b[C"));
+      if (keyLeftBtn) keyLeftBtn.addEventListener("click", () => sendKey("\u001b[D"));
+      if (keyEscBtn) keyEscBtn.addEventListener("click", () => sendKey("\u001b"));
+      if (keyDelBtn) keyDelBtn.addEventListener("click", () => sendKey("\u007f"));
+      if (convToggleEl) {
+        convToggleEl.addEventListener("click", () => {
+          setConversationView(!conversationView);
+        });
+      }
+      window.addEventListener("hashchange", () => {
+        const shouldShowConversation = wantsConversationFromHash();
+        if (shouldShowConversation !== conversationView) {
+          setConversationView(shouldShowConversation, { syncHash: false });
+        }
+      });
+      if (conversationEl) {
+        conversationEl.addEventListener("scroll", () => {
+          conversationAutoScroll = isAtConversationBottom();
+        });
+      }
+
+      if (termContainerEl && "ResizeObserver" in window) {
+        const ro = new ResizeObserver(() => {
+          if (conversationView) return;
+          requestAnimationFrame(() => {
+            if (sizeMode === "web") {
+              fitXterm("ResizeObserver");
+              return;
+            }
+            schedulePtyResizeSync("ResizeObserver");
+          });
+        });
+        ro.observe(termContainerEl);
+      }
+
+      inputEl.addEventListener("keydown", (event) => {
+        modeEl.textContent = "MODE: INPUT";
+        if (event.key === "Enter" && !event.shiftKey && !isComposing) {
+          event.preventDefault();
+          sendCurrentInput();
+        }
+      });
+      inputEl.addEventListener("compositionstart", () => {
+        isComposing = true;
+      });
+      inputEl.addEventListener("compositionend", () => {
+        isComposing = false;
+      });
+
+      termEl.addEventListener("click", () => {
+        term.focus();
+        modeEl.textContent = "MODE: CONTROL";
+      });
+
+      let sessionMeta = new Map();
+      let sessionRefreshTimer = null;
+
+      function formatLastOutput(ts) {
+        if (!ts) return "no output";
+        const date = new Date(ts);
+        if (Number.isNaN(date.getTime())) return "unknown";
+        const pad2 = (n) => String(n).padStart(2, "0");
+        const yyyy = date.getFullYear();
+        const mm = pad2(date.getMonth() + 1);
+        const dd = pad2(date.getDate());
+        const hh = pad2(date.getHours());
+        const min = pad2(date.getMinutes());
+        return `${yyyy}-${mm}-${dd}\u00a0${hh}:${min}`;
+      }
+
+      function updateSessionInfo() {
+        if (!currentSessionId) {
+          sessionInfoEl.textContent = "";
+          updateWsQuickCmd();
+          return;
+        }
+        const meta = sessionMeta.get(currentSessionId);
+        if (!meta) {
+          sessionInfoEl.textContent = "";
+          updateWsQuickCmd();
+          return;
+        }
+        const idleText = meta.idleActive ? "idle" : "active";
+        const lastOutput = formatLastOutput(meta.lastOutputTs);
+        sessionInfoEl.textContent = `status: ${idleText}, last: ${lastOutput}`;
+        updateWsQuickCmd();
+      }
+
+      function renderHooks(events) {
+        if (!Array.isArray(events) || events.length === 0) {
+          hooksInfoEl.textContent = t("hooks_none");
+          hooksListEl.textContent = "";
+          return;
+        }
+        const latest = events[events.length - 1] || {};
+        const hookerLabel =
+          (typeof latest.hooker === "string" && latest.hooker.trim()) ||
+          (typeof latest.name === "string" && latest.name.trim()) ||
+          "hooker01";
+        const latestTs = latest.ts ? new Date(latest.ts).toLocaleTimeString() : "unknown";
+        hooksInfoEl.textContent = `hooks: ${hookerLabel}@${latestTs}`;
+        hooksListEl.textContent = events
+          .slice(-10)
+          .map((e) => `${e.type} @ ${new Date(e.ts).toLocaleTimeString()}`)
+          .join("\n");
+      }
+
+      function renderHookErrors(status) {
+        if (!status || !Number.isFinite(status.errorCount)) {
+          hooksErrorEl.textContent = "";
+          return;
+        }
+        if (status.errorCount === 0) {
+          hooksErrorEl.textContent = "hook errors: 0";
+          return;
+        }
+        const last = status.lastError
+          ? `${status.lastError.type}@${new Date(status.lastError.ts).toLocaleTimeString()}`
+          : "unknown";
+        hooksErrorEl.textContent = `hook errors: ${status.errorCount} (last: ${last})`;
+      }
+
+      let conversationEvents = [];
+      let conversationView = false;
+      let conversationSessionId = null;
+      let conversationLastSeq = 0;
+      let conversationPollTimer = null;
+      let conversationAutoScroll = true;
+
+      function wantsConversationFromHash() {
+        return String(location.hash || "").toLowerCase() === "#conversation";
+      }
+
+      function syncConversationHash(show) {
+        const url = new URL(location.href);
+        url.hash = show ? "conversation" : "";
+        history.replaceState(null, "", url.toString());
+      }
+
+      function escapeHtml(text) {
+        return String(text)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function renderMarkdown(raw) {
+        if (!raw) return "";
+        let text = escapeHtml(raw);
+        text = text.replace(/```([\s\S]*?)```/g, (_, code) => {
+          return `<pre><code>${code}</code></pre>`;
+        });
+        text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
+        text = text
+          .split(/\n{2,}/)
+          .map((para) => `<p>${para.replace(/\n/g, "<br/>")}</p>`)
+          .join("");
+        return text;
+      }
+
+      function isAtConversationBottom() {
+        if (!conversationEl) return true;
+        const threshold = 24;
+        return conversationEl.scrollHeight - conversationEl.scrollTop - conversationEl.clientHeight <= threshold;
+      }
+
+      function renderConversation() {
+        if (!conversationEl) return;
+        const activeMeta = currentSessionId ? sessionMeta.get(currentSessionId) : null;
+        const profile = activeMeta?.conversationProfile || "";
+        const profileLabel =
+          profile === "copilot" ? "GitHub Copilot CLI" : "";
+        const shouldStick = conversationAutoScroll || isAtConversationBottom();
+        conversationEl.innerHTML = "";
+        for (const event of conversationEvents) {
+          const item = document.createElement("div");
+          item.className = `conversation-item role-${event.role || "assistant"}`;
+          const meta = document.createElement("div");
+          meta.className = "conversation-meta";
+          const ts = event.ts ? new Date(event.ts).toLocaleTimeString() : "";
+          const rowRange =
+            event?.meta?.rows && Number.isFinite(event.meta.rows.start) && Number.isFinite(event.meta.rows.end)
+              ? ` (rows: ${event.meta.rows.start}-${event.meta.rows.end})`
+              : "";
+          if ((event.role || "assistant") === "assistant" && profileLabel) {
+            meta.textContent = `assistant (Profile: ${profileLabel})${ts ? " • " + ts : ""}${rowRange}`;
+          } else {
+            meta.textContent = `${event.role || "assistant"}${ts ? " • " + ts : ""}${rowRange}`;
+          }
+          const body = document.createElement("div");
+          body.className = "conversation-body";
+          const isTerminal =
+            event?.role === "assistant" && event?.meta?.format === "terminal";
+          if (isTerminal) {
+            const pre = document.createElement("pre");
+            pre.className = "conversation-pre";
+            pre.textContent = event.markdown || "";
+            body.appendChild(pre);
+          } else {
+            body.innerHTML = renderMarkdown(event.markdown || "");
+          }
+          item.appendChild(meta);
+          item.appendChild(body);
+          conversationEl.appendChild(item);
+        }
+        if (shouldStick) {
+          conversationEl.scrollTop = conversationEl.scrollHeight;
+        }
+      }
+
+      function appendConversationEvent(event) {
+        if (!event) return;
+        if (event.seq && event.seq <= conversationLastSeq) return;
+        conversationLastSeq = event.seq || conversationLastSeq;
+        conversationEvents.push(event);
+        if (conversationEvents.length > 200) {
+          conversationEvents.splice(0, conversationEvents.length - 200);
+        }
+        renderConversation();
+      }
+
+      async function loadConversationSnapshot() {
+        if (!currentSessionId) return;
+        const res = await fetchWithAuth(
+          `/api/sessions/${encodeURIComponent(currentSessionId)}/conversation`
+        );
+        if (!res || !res.ok) return;
+        const data = await res.json().catch(() => null);
+        conversationEvents = data?.events || [];
+        conversationLastSeq = data?.lastSeq || 0;
+        renderConversation();
+      }
+
+      function stopConversationPoll() {
+        if (conversationPollTimer) {
+          clearInterval(conversationPollTimer);
+          conversationPollTimer = null;
+        }
+      }
+
+      async function startConversationSession() {
+        if (!conversationView) return;
+        if (!currentSessionId) return;
+        if (conversationSessionId !== currentSessionId) {
+          conversationSessionId = currentSessionId;
+          conversationEvents = [];
+          conversationLastSeq = 0;
+          renderConversation();
+        }
+        await loadConversationSnapshot();
+        stopConversationPoll();
+        conversationPollTimer = setInterval(() => {
+          loadConversationSnapshot();
+        }, 2000);
+      }
+
+      function setConversationView(show, { syncHash = true } = {}) {
+        conversationView = show;
+        if (convToggleEl) convToggleEl.classList.toggle("active", show);
+        if (conversationEl) conversationEl.classList.toggle("active", show);
+        if (termContainer) termContainer.classList.toggle("hidden", show);
+        if (syncHash) syncConversationHash(show);
+        if (show) {
+          startConversationSession();
+        } else {
+          stopConversationPoll();
+          setTimeout(() => {
+            fitXterm("setConversationView-false");
+            scrollXtermBottom("setConversationView-false");
+          }, 0);
+        }
+      }
+
+      async function fetchWithAuth(url, options = {}) {
+        const headers = Object.assign({}, options.headers);
+        if (authToken) headers.Authorization = `Bearer ${authToken}`;
+        const res = await fetch(url, Object.assign({}, options, { headers }));
+        const ipHeader = res.headers.get("X-Client-IP");
+        if (ipHeader) setClientIp(ipHeader);
+        const versionHeader = res.headers.get("X-App-Version");
+        if (versionHeader) setAppVersion(versionHeader);
+        if (res.status === 401 && !authToken) {
+          authRequired = true;
+          showAuthOverlay(true);
+          return null;
+        } else if (res.ok) {
+          authRequired = false;
+        }
+        return res;
+      }
+
+      function promptSessionStart({
+        title = t("prompt_command_tab"),
+        defaultCmd = "",
+        askTabName = false,
+        defaultTabName = "",
+      } = {}) {
+        sessionModalTitleEl.textContent = title;
+        sessionModalTitleEl.dataset.baseTitle = title;
+        updateSessionTitle();
+        sessionNameRowEl.style.display = askTabName ? "block" : "none";
+        sessionNameEl.value = defaultTabName || "";
+        sessionCmdEl.value = defaultCmd || "";
+        if (sessionShellInteractiveEl) sessionShellInteractiveEl.checked = true;
+        if (sessionConversationProfileEl) sessionConversationProfileEl.value = "none";
+        sessionModalEl.classList.add("show");
+        sessionCmdEl.focus();
+
+        return new Promise((resolve) => {
+          function cleanup() {
+            sessionModalEl.classList.remove("show");
+            sessionOkEl.removeEventListener("click", onOk);
+            sessionCancelEl.removeEventListener("click", onCancel);
+          }
+          function onOk() {
+            const tabName = sessionNameEl.value.trim();
+            const cmdLine = sessionCmdEl.value.trim();
+            const conversationProfile = sessionConversationProfileEl
+              ? sessionConversationProfileEl.value
+              : "none";
+            cleanup();
+            if (!cmdLine) {
+              resolve(null);
+              return;
+            }
+            resolve({
+              tabName: tabName ? tabName : undefined,
+              command: cmdLine,
+              shellInteractive: sessionShellInteractiveEl
+                ? Boolean(sessionShellInteractiveEl.checked)
+                : true,
+              conversationProfile,
+            });
+          }
+          function onCancel() {
+            cleanup();
+            resolve(null);
+          }
+          sessionOkEl.addEventListener("click", onOk);
+          sessionCancelEl.addEventListener("click", onCancel);
+        });
+      }
+
+      async function startCurrentSession() {
+        if (!requireAuth()) return;
+        try {
+          const payload = await promptSessionStart({ title: t("prompt_command_tab") });
+          if (!payload) return;
+          const res = await fetchWithAuth(`/api/sessions/${encodeURIComponent(currentSessionId)}/start`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (!res || !res.ok) return;
+          await loadSessions();
+          connectWebSocket(currentSessionId);
+        } catch {
+          // ignore
+        }
+      }
+
+
+      let promptedDefault = false;
+
+      async function createDefaultSessionIfMissing() {
+        if (promptedDefault) return;
+        promptedDefault = true;
+        const payload = await promptSessionStart({
+          title: t("prompt_create_default"),
+          defaultCmd: "copilot",
+          askTabName: true,
+          defaultTabName: "default",
+        });
+        if (!payload) return;
+        try {
+          const res = await fetchWithAuth("/api/sessions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: "default",
+              autoStart: false,
+              conversationProfile: payload.conversationProfile || "none",
+            }),
+          });
+          if (!res || !res.ok) return;
+          const data = await res.json();
+          if (data?.session?.id) {
+            currentSessionId = "default";
+            const url = new URL(location.href);
+            url.searchParams.set("sessionId", currentSessionId);
+            history.replaceState(null, "", url.toString());
+            const startRes = await fetchWithAuth(`/api/sessions/${encodeURIComponent(currentSessionId)}/start`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+            if (!startRes || !startRes.ok) return;
+            await loadSessions();
+            connectWebSocket(currentSessionId);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      async function loadSessions() {
+        if (!requireAuth()) return;
+        try {
+          const res = await fetchWithAuth("/api/sessions");
+          if (!res || !res.ok) return;
+          const data = await res.json();
+          sessionMeta = new Map();
+          for (const session of data.sessions || []) {
+            sessionMeta.set(session.id, session);
+          }
+          if (!data.sessions || data.sessions.length === 0) {
+            currentSessionId = null;
+            xtermSessions = new Map();
+            activeXtermId = null;
+            renderXtermTabs();
+            term.clear();
+            setStatus(t("status_no_session"), "#e67e22");
+            await createDefaultSessionIfMissing();
+            return;
+          }
+          rebuildXtermTabsFromSessions(data.sessions);
+          if (!data.sessions?.find((s) => s.id === currentSessionId)) {
+            currentSessionId = data.sessions[0].id;
+          }
+          if (conversationView) startConversationSession();
+          const active = data.sessions?.find((s) => s.id === currentSessionId);
+          if (active) {
+            ptyColsEl.value = active.cols || active.initialCols || "";
+            ptyRowsEl.value = active.rows || active.initialRows || "";
+            if (sizeMode === "pty" && active.initialCols && active.initialRows) {
+              schedulePtyResizeSync("loadSessions-active");
+            }
+            if (active.started !== false) {
+              if (!ws || ws.readyState !== WebSocket.OPEN || currentWsSessionId !== currentSessionId) {
+                connectWebSocket(currentSessionId);
+                loadHooks();
+              }
+            } else {
+              if (ws && ws.readyState === WebSocket.OPEN) ws.close();
+              setStatus(t("status_disconnected_with_id", { id: currentSessionId }), "#e67e22");
+            }
+          }
+          updateSessionInfo();
+        } catch {
+          // ignore
+        }
+      }
+
+      async function loadHooks() {
+        if (!requireAuth()) return;
+        if (!currentSessionId) return;
+        try {
+          const res = await fetchWithAuth(`/api/hooks?sessionId=${encodeURIComponent(currentSessionId)}`);
+          if (!res || !res.ok) return;
+          const data = await res.json();
+          renderHooks(data.events || []);
+          const resStatus = await fetchWithAuth(`/api/hooks/status?sessionId=${encodeURIComponent(currentSessionId)}`);
+          if (!resStatus || !resStatus.ok) return;
+          const status = await resStatus.json();
+          renderHookErrors(status);
+        } catch {
+          // ignore
+        }
+      }
+
+      async function clearHooks() {
+        if (!requireAuth()) return;
+        try {
+          const res = await fetchWithAuth(`/api/hooks/clear?sessionId=${encodeURIComponent(currentSessionId)}`, {
+            method: "POST",
+          });
+          if (!res || !res.ok) return;
+          loadHooks();
+        } catch {
+          // ignore
+        }
+      }
+
+      function startSessionRefresh() {
+        if (sessionRefreshTimer) clearInterval(sessionRefreshTimer);
+        sessionRefreshTimer = setInterval(() => {
+          loadSessions();
+          loadHooks();
+        }, 5000);
+      }
+
+      async function createSession() {
+        if (!requireAuth()) return;
+        try {
+        const payload = await promptSessionStart({
+          title: t("prompt_create_session"),
+          defaultCmd: "copilot",
+          askTabName: true,
+          defaultTabName: nextDefaultTabName(),
+        });
+          if (!payload) return;
+          const res = await fetchWithAuth("/api/sessions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: payload.tabName || undefined,
+              autoStart: false,
+              conversationProfile: payload.conversationProfile || "none",
+            }),
+          });
+          if (!res || !res.ok) return;
+          const data = await res.json();
+          if (data?.session?.id) {
+            rememberUsedTabName(data.session.id);
+            currentSessionId = data.session.id;
+            const url = new URL(location.href);
+            url.searchParams.set("sessionId", currentSessionId);
+            history.replaceState(null, "", url.toString());
+            // create or bind a tab to this new backend session
+            const tabId = ensureXtermBoundToSession(currentSessionId);
+            const title = payload.tabName ? payload.tabName : `sess:${currentSessionId}`;
+            xtermSessions.set(tabId, Object.assign(xtermSessions.get(tabId) || {}, { title, sessionId: currentSessionId }));
+            renderXtermTabs();
+            const startRes = await fetchWithAuth(`/api/sessions/${encodeURIComponent(currentSessionId)}/start`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+            if (!startRes || !startRes.ok) return;
+            await loadSessions();
+            connectWebSocket(currentSessionId);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+
+      async function deleteSession(sessionId) {
+        if (!requireAuth()) return;
+        try {
+          const res = await fetchWithAuth(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+            method: "DELETE",
+          });
+          if (!res || !res.ok) return;
+          if (currentSessionId === sessionId) {
+            currentSessionId = null;
+            const url = new URL(location.href);
+            url.searchParams.delete("sessionId");
+            history.replaceState(null, "", url.toString());
+            currentWsSessionId = null;
+            if (ws) ws.close();
+          }
+          for (const [id, meta] of xtermSessions.entries()) {
+            if (meta.sessionId === sessionId) {
+              xtermSessions.delete(id);
+            }
+          }
+          if (activeXtermId && !xtermSessions.has(activeXtermId)) {
+            activeXtermId = null;
+          }
+          renderXtermTabs();
+          updateWsQuickCmd();
+          setStatus(t("status_no_session"), "#e67e22");
+          await loadSessions();
+        } catch {
+          // ignore
+        }
+      }
+
+      hooksClearBtn.addEventListener("click", () => {
+        clearHooks();
+      });
+
+      async function resizeSession(cols, rows) {
+        if (!requireAuth()) return;
+        if (!currentSessionId) return;
+        try {
+          const res = await fetchWithAuth(`/api/sessions/${encodeURIComponent(currentSessionId)}/resize`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cols, rows }),
+          });
+          if (!res || !res.ok) return;
+          await loadSessions();
+        } catch {
+          // ignore
+        }
+      }
+
+      sizeApplyBtn.addEventListener("click", () => {
+        const cols = Number(ptyColsEl.value);
+        const rows = Number(ptyRowsEl.value);
+        if (!Number.isFinite(cols) || !Number.isFinite(rows)) return;
+        sizeMode = "pty";
+        sizeModeEl.value = "pty";
+        schedulePtyResizeSync("sizeApply");
+      });
+
+      sizeModeEl.addEventListener("change", async () => {
+        const next = sizeModeEl.value === "web" ? "web" : "pty";
+        sizeMode = next;
+        localStorage.setItem(SIZE_MODE_KEY, sizeMode);
+        if (sizeMode === "web") {
+          fitXterm("sizeMode-web");
+          resizeSession(term.cols, term.rows);
+          return;
+        }
+        if (!requireAuth()) return;
+        if (!currentSessionId) return;
+        try {
+          const res = await fetchWithAuth(`/api/sessions/${encodeURIComponent(currentSessionId)}/size`);
+          if (!res || !res.ok) return;
+          const data = await res.json();
+          if (data?.initialCols && data?.initialRows) {
+            ptyColsEl.value = data.initialCols;
+            ptyRowsEl.value = data.initialRows;
+            schedulePtyResizeSync("sizeMode-pty");
+          }
+        } catch {
+          // ignore
+        }
+      });
+
+      authSaveBtn.addEventListener("click", () => {
+        const value = authTokenEl.value.trim();
+        if (!value) return;
+        (async () => {
+          try {
+            const res = await fetch("/api/status", {
+              headers: { Authorization: `Bearer ${value}` },
+            });
+            const ipHeader = res.headers.get("X-Client-IP");
+            if (ipHeader) setClientIp(ipHeader);
+            const versionHeader = res.headers.get("X-App-Version");
+            if (versionHeader) setAppVersion(versionHeader);
+            const userHeader = res.headers.get("X-App-User");
+            if (userHeader) setSessionUser(userHeader);
+            if (res.status === 401) {
+              const remaining = res.headers.get("X-Auth-Failures-Remaining");
+              if (authErrorEl) {
+                authErrorEl.textContent = remaining
+                  ? `Token 無效，剩餘 ${remaining} 次嘗試。`
+                  : "Token 無效，請再試一次。";
+              }
+              authTokenEl.value = "";
+              return;
+            }
+            if (res.status === 429) {
+              if (authErrorEl) authErrorEl.textContent = "嘗試次數過多，請稍後再試。";
+              authTokenEl.value = "";
+              return;
+            }
+            if (res.status === 404) {
+              if (authErrorEl) authErrorEl.textContent = "Token 正確，尚未建立 session。";
+            } else if (!res.ok) {
+              if (authErrorEl) authErrorEl.textContent = "無法驗證 token，請稍後再試。";
+              return;
+            }
+            const data = await res.json().catch(() => null);
+            if (data?.version) setAppVersion(data.version);
+            if (data?.user) setSessionUser(data.user);
+            authToken = value;
+            authRequired = false;
+            sessionStorage.setItem(AUTH_KEY, value);
+            authTokenEl.value = "";
+            showAuthOverlay(false);
+            setLogoutVisible(true);
+            loadSessions().then(() => {
+              if (currentSessionId) {
+                connectWebSocket(currentSessionId);
+                loadHooks();
+              }
+            });
+            startSessionRefresh();
+          } catch {
+            if (authErrorEl) authErrorEl.textContent = "無法驗證 token，請檢查連線。";
+          }
+        })();
+      });
+
+      async function bootstrapAuth() {
+        try {
+          const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {};
+          const res = await fetch("/api/status", { headers });
+          const ipHeader = res.headers.get("X-Client-IP");
+          if (ipHeader) setClientIp(ipHeader);
+          const versionHeader = res.headers.get("X-App-Version");
+          if (versionHeader) setAppVersion(versionHeader);
+          const userHeader = res.headers.get("X-App-User");
+          if (userHeader) setSessionUser(userHeader);
+          if (res.status === 401) {
+            authRequired = true;
+            showAuthOverlay(true);
+            setLogoutVisible(false);
+            return;
+          }
+          if (res.status === 429) {
+            authRequired = true;
+            showAuthOverlay(true);
+            if (authErrorEl) authErrorEl.textContent = "嘗試次數過多，請稍後再試。";
+            setLogoutVisible(false);
+            return;
+          }
+          if (res.status === 404) {
+            authRequired = false;
+            if (authErrorEl) authErrorEl.textContent = "Token 正確，尚未建立 session。";
+          } else if (!res.ok) {
+            authRequired = null;
+            return;
+          }
+          const data = await res.json().catch(() => null);
+          if (data?.version) setAppVersion(data.version);
+          if (data?.user) setSessionUser(data.user);
+          authRequired = false;
+          showAuthOverlay(false);
+          setLogoutVisible(Boolean(authToken));
+          loadSessions().then(() => {
+            if (currentSessionId) {
+              connectWebSocket(currentSessionId);
+              loadHooks();
+            }
+          });
+          startSessionRefresh();
+        } catch {
+          authRequired = null;
+          showAuthOverlay(true);
+        }
+      }
+
+      if (authLogoutBtn) {
+        authLogoutBtn.addEventListener("click", () => {
+          authToken = "";
+          authRequired = true;
+          sessionStorage.removeItem(AUTH_KEY);
+          setSessionUser("");
+          setLogoutVisible(false);
+          showAuthOverlay(true);
+          if (ws && ws.readyState === WebSocket.OPEN) ws.close();
+          currentWsSessionId = null;
+          if (sessionRefreshTimer) {
+            clearInterval(sessionRefreshTimer);
+            sessionRefreshTimer = null;
+          }
+        });
+      }
+
+      setConversationView(wantsConversationFromHash(), { syncHash: false });
+      bootstrapAuth();
+    </script>
+  </body>
+</html>
