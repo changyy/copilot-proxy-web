@@ -1,6 +1,6 @@
 {
   "name": "copilot-proxy-web",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Proxy GitHub Copilot CLI through a PTY with a Web UI, WebSocket streaming, and an HTTP API.",
   "main": "copilot-proxy.js",
   "bin": {

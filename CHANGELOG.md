@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 1.0.2
+- Fix: sessions failed to start on macOS with `posix_spawnp failed` after a fresh install, because `node-pty` ships `spawn-helper` without the execute permission
+- Dependencies: update `package-lock.json` to patched versions
+
 ## 1.0.1
 - Security: refuse WebSocket upgrades from other origins, and HTTP requests from other origins when no token is set
 - Security: without a token, a server bound to loopback only accepts a loopback `Host` (DNS rebinding). Breaking: tunnels and reverse proxies now need `AUTH_TOKEN`
