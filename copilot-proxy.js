@@ -10,6 +10,7 @@ const express = require("express");
 const { stripAnsi } = require("./lib/format");
 const { formatMarkdownEvent } = require("./lib/markdown");
 const { attachWsServer } = require("./lib/ws");
+const { createHttpGuard } = require("./lib/request-guard");
 const { createHookRegistry } = require("./lib/hooks");
 const { parseArgs } = require("./lib/cli");
 const { createApiRouter } = require("./lib/api");
@@ -1057,9 +1058,17 @@ if (isCli && (webEnabled || apiEnabled)) {
     accessLogMode,
   });
   const publicDir = path.join(__dirname, "public");
+  const loopbackOnly = !authToken && isLoopbackHost;
+  const httpGuard = createHttpGuard({
+    authToken,
+    loopbackOnly,
+    accessLog: logAccess,
+    accessLogMode,
+  });
 
   if (webEnabled) {
     const webApp = express();
+    webApp.use(httpGuard);
     webApp.use(express.json({ limit: "1mb" }));
     webApp.use(express.static(publicDir));
     if (apiEnabled && apiPort === port) {
@@ -1076,6 +1085,7 @@ if (isCli && (webEnabled || apiEnabled)) {
       useXForwardedFor,
       accessLog: logAccess,
       accessLogMode,
+      loopbackOnly,
     });
 
     webServer.listen(port, host, () => {
@@ -1088,6 +1098,7 @@ if (isCli && (webEnabled || apiEnabled)) {
 
   if (apiEnabled && (!webEnabled || apiPort !== port)) {
     const apiApp = express();
+    apiApp.use(httpGuard);
     apiApp.use(express.json({ limit: "1mb" }));
     apiApp.use(apiRouter);
     apiServer = http.createServer(apiApp);
