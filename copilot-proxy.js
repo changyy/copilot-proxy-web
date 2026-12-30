@@ -6,6 +6,7 @@ const http = require("node:http");
 const { execSync } = require("node:child_process");
 const os = require("node:os");
 const pty = require("node-pty");
+const { ensureSpawnHelperExecutable } = require("./lib/spawn-helper");
 const express = require("express");
 const { stripAnsi } = require("./lib/format");
 const { formatMarkdownEvent } = require("./lib/markdown");
@@ -242,6 +243,7 @@ function spawnTerm(
   rowsOverride
 ) {
   const { spawnCmd, spawnArgs } = buildSpawnCommand(runCmd, runArgs, runShell, runShellInteractive);
+  ensureSpawnHelperExecutable();
   return pty.spawn(spawnCmd, spawnArgs, {
     name: "xterm-256color",
     cols: colsOverride || process.stdout.columns || ptyCols || 80,
