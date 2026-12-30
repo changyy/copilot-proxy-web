@@ -254,6 +254,8 @@ auth.<base64url(token)>
 ## Security notes
 
 - Always set `AUTH_TOKEN` when binding to a non-loopback host.
+- Always set `AUTH_TOKEN` when using a tunnel or reverse proxy. Without a token, a server bound to loopback only accepts requests whose `Host` is `127.0.0.1`, `localhost` or `[::1]`, so a public hostname gets `403`, even behind Cloudflare Access.
+- WebSocket connections (always) and HTTP requests (when no token is set) are refused if `Origin` does not match `Host`. A reverse proxy must pass the original `Host`. Clients that send no `Origin`, such as `curl` and `wc`, are not affected.
 - `X-Forwarded-For` is ignored by default. Enable `--use-x-forwarded-for` (or `USE_X_FORWARDED_FOR=1`) only when running behind a trusted reverse proxy.
 - Web UI stores the token in `sessionStorage`; avoid logging in on shared or untrusted devices.
 - PTY input/output logs and idle hooks may contain sensitive content; protect or disable logging if needed.

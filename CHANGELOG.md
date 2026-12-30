@@ -1,6 +1,9 @@
 # CHANGELOG
 
-## Unreleased
+## 1.0.1
+- Security: refuse WebSocket upgrades from other origins, and HTTP requests from other origins when no token is set
+- Security: without a token, a server bound to loopback only accepts a loopback `Host` (DNS rebinding). Breaking: tunnels and reverse proxies now need `AUTH_TOKEN`
+- Thanks to F1Security Team HLML (@HLMLSAMDO) for privately reporting these issues and suggesting a patch
 - Architecture: refactor `bin/run-web.js` into service-oriented modules with TDD guardrails (`daemon-service`, `daemon-state`, `cloudflare-service`, `cloudflare-state`, `cloudflare-setup-service`, `cloudflare-setup-deps`, `cloudflare-utils`)
 - Tests: add focused unit tests for refactored modules (`cloudflare-utils`, `cloudflare-state`, `cloudflare-service`, `cloudflare-setup-service`, `cloudflare-setup-deps`, `daemon-service`)
 - CLI behavior: keep `run/start/stop/status/check/cloudflare/wc` user-facing behavior stable while moving logic behind injectable services
